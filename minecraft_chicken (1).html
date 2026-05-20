@@ -1,0 +1,263 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Pollo Minecraft - Three.js</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { background: #1a1a2e; overflow: hidden; }
+    canvas { display: block; }
+    #info {
+      position: fixed; top: 16px; left: 50%; transform: translateX(-50%);
+      color: #fff; background: rgba(0,0,0,0.55); padding: 8px 18px;
+      border-radius: 6px; font: 13px 'Courier New', monospace;
+      pointer-events: none; border: 1px solid rgba(255,255,255,0.15);
+      white-space: nowrap;
+    }
+    #block-count {
+      position: fixed; bottom: 16px; right: 16px; color: #fff;
+      background: rgba(0,0,0,0.55); padding: 6px 14px;
+      border-radius: 6px; font: 12px 'Courier New', monospace;
+      border: 1px solid rgba(255,255,255,0.15);
+    }
+  </style>
+</head>
+<body>
+  <div id="info">🐔 Pollo Minecraft — Arrastra para rotar | Scroll para zoom</div>
+  <div id="block-count">Bloques: 0</div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    // ── ESCENA ──────────────────────────────────────────────────────────────────
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x6ab0e0);
+    scene.fog = new THREE.Fog(0x6ab0e0, 40, 90);
+
+    const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
+    camera.position.set(0, 5, 16);
+    camera.lookAt(0, 3.5, 0);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(devicePixelRatio);
+    renderer.setSize(innerWidth, innerHeight);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    document.body.appendChild(renderer.domElement);
+
+    // Luces
+    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
+    const sun = new THREE.DirectionalLight(0xfffbe8, 1.1);
+    sun.position.set(8, 16, 8);
+    sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    scene.add(sun);
+    // Luz de relleno suave desde abajo-frente
+    const fill = new THREE.DirectionalLight(0xc8e0ff, 0.3);
+    fill.position.set(0, -4, 8);
+    scene.add(fill);
+
+    // Suelo tipo hierba Minecraft (cuadriculado)
+    const groundGeo = new THREE.PlaneGeometry(40, 40, 20, 20);
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x4e9a2a, wireframe: false });
+    const ground = new THREE.Mesh(groundGeo, groundMat);
+    ground.rotation.x = -Math.PI / 2;
+    ground.receiveShadow = true;
+    scene.add(ground);
+
+    // Líneas de cuadrícula estilo Minecraft
+    const grid = new THREE.GridHelper(40, 40, 0x3a7a1a, 0x3a7a1a);
+    grid.position.y = 0.01;
+    scene.add(grid);
+
+    // ── GRUPO PARA EL POLLO ──────────────────────────────────────────────────────
+    // Usamos un grupo para poder desplazar todo el pollo hacia arriba de forma limpia
+    const chickenGroup = new THREE.Group();
+    scene.add(chickenGroup);
+
+    // ── PALETA DE COLORES (exacta al modelo Minecraft) ───────────────────────────
+    const C = {
+      body:    0xf8f8f8,   // blanco puro cuerpo
+      wing:    0xd0d0d0,   // gris ala
+      wingD:   0xb8b8b8,   // gris oscuro ala borde
+      beak:    0xf0a000,   // naranja pico
+      comb:    0xcc1111,   // rojo cresta
+      wattle:  0xbb0e0e,   // rojo barbilla
+      eye:     0x111111,   // negro ojo
+      leg:     0xe89010,   // naranja-dorado pata
+    };
+
+    let blockCount = 0;
+
+    function makeMat(color) {
+      return new THREE.MeshLambertMaterial({ color });
+    }
+
+    function box(x, y, z, w, h, d, color) {
+      const mesh = new THREE.Mesh(
+        new THREE.BoxGeometry(w, h, d),
+        makeMat(color)
+      );
+      mesh.position.set(x, y, z);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      
+      // Agregamos el bloque al grupo del pollo en vez de directamente a la escena
+      chickenGroup.add(mesh);
+      
+      blockCount++;
+      document.getElementById('block-count').textContent = `Bloques: ${blockCount}`;
+      return mesh;
+    }
+
+    // ── POLLO MINECRAFT ──────────────────────────────────────────────────────────
+    const S = 0.4; // escala: 1px MC = 0.4u
+
+    // == PATAS (leg: 3×12×3 px cada una) ==
+    // Pata izquierda — 3 segmentos
+    box(-1*S*2, 5*S,  1*S,  3*S, 5*S, 3*S, C.leg);   // muslo izq
+    box(-1*S*2, 0*S,  1*S,  3*S, 5*S, 3*S, C.leg);   // espinilla izq
+    // Pie izq (3 dedos)
+    box(-3*S*2+S*3, -1.2*S, 2.5*S, 3.5*S, 1.2*S, 1.5*S, C.leg);
+    box(-1*S*2,     -1.2*S, 3.5*S, 2.0*S, 1.2*S, 1.5*S, C.leg);
+    box(-1*S*2+S*2, -1.2*S, 2.5*S, 3.5*S, 1.2*S, 1.5*S, C.leg);
+
+    // Pata derecha
+    box( 1*S*2, 5*S,  1*S,  3*S, 5*S, 3*S, C.leg);
+    box( 1*S*2, 0*S,  1*S,  3*S, 5*S, 3*S, C.leg);
+    box( 3*S*2-S*3, -1.2*S, 2.5*S, 3.5*S, 1.2*S, 1.5*S, C.leg);
+    box( 1*S*2,     -1.2*S, 3.5*S, 2.0*S, 1.2*S, 1.5*S, C.leg);
+    box( 1*S*2-S*2, -1.2*S, 2.5*S, 3.5*S, 1.2*S, 1.5*S, C.leg);
+
+    // == CUERPO (9×8×6 px, centrado) ==
+    const bodyW = 9*S, bodyH = 8*S, bodyD = 6*S;
+    const bodyY = 2.5*S + bodyH/2; 
+    box(0, bodyY, 0, bodyW, bodyH, bodyD, C.body);   // cuerpo blanco principal
+
+    // Alas pegadas al cuerpo
+    const wingW = 1.5*S, wingH = 7*S, wingD = 5.5*S;
+    box(-(bodyW/2 + wingW/2), bodyY - 0.2*S, -0.2*S, wingW, wingH, wingD, C.wing);  // ala izq
+    box( (bodyW/2 + wingW/2), bodyY - 0.2*S, -0.2*S, wingW, wingH, wingD, C.wing);  // ala der
+
+    // Bordes oscuros de alas
+    box(-(bodyW/2 + wingW/2), bodyY - wingH/2 + 0.3*S, -0.2*S, wingW, 1.2*S, wingD*0.9, C.wingD);
+    box( (bodyW/2 + wingW/2), bodyY - wingH/2 + 0.3*S, -0.2*S, wingW, 1.2*S, wingD*0.9, C.wingD);
+
+    // Cola
+    box(0, bodyY + bodyH*0.25, -(bodyD/2 + 1.2*S), bodyW*0.5, bodyH*0.5, 2.5*S, C.wing);
+    box(0, bodyY + bodyH*0.45, -(bodyD/2 + 2.0*S), bodyW*0.35, bodyH*0.3, 1.8*S, C.body);
+
+    // == CUELLO ==
+    const neckY = bodyY + bodyH/2 + 1.0*S;
+    box(0, neckY, 1.0*S, 4*S, 2.5*S, 4*S, C.body);
+
+    // == CABEZA (8×8×8 px) ==
+    const headSize = 8*S;
+    const headY = neckY + 1.2*S + headSize/2;
+    box(0, headY, 1.5*S, headSize, headSize, headSize, C.body);
+
+    // == OJOS ==
+    const eyeY = headY + 0.3*S;
+    const eyeZ = 1.5*S + headSize/2 + 0.05;
+    // Ojo izquierdo
+    box(-1.8*S, eyeY, eyeZ, 2.0*S, 2.0*S, 0.3*S, C.eye);
+    box(-1.2*S, eyeY + 0.3*S, eyeZ + 0.2, 0.8*S, 0.8*S, 0.2*S, 0xffffff);
+    // Ojo derecho
+    box( 1.8*S, eyeY, eyeZ, 2.0*S, 2.0*S, 0.3*S, C.eye);
+    box( 1.2*S, eyeY + 0.3*S, eyeZ + 0.2, 0.8*S, 0.8*S, 0.2*S, 0xffffff);
+
+    // == PICO ==
+    const beakY = headY - 0.5*S;
+    const beakZ = eyeZ + 0.5*S;
+    box(0, beakY + 0.6*S, beakZ, 2.5*S, 1.2*S, 2.0*S, C.beak);  // mandíbula sup
+    box(0, beakY - 0.4*S, beakZ, 2.5*S, 0.9*S, 1.6*S, C.beak);  // mandíbula inf
+
+    // == CRESTA ==
+    const combBase = headY + headSize/2;
+    box( 0,    combBase + 1.0*S, 1.5*S,  1.8*S, 2.2*S, 1.8*S, C.comb);   // centro
+    box(-1.5*S, combBase + 0.6*S, 1.5*S, 1.5*S, 1.5*S, 1.5*S, C.comb);   // izq
+    box( 1.5*S, combBase + 0.6*S, 1.5*S, 1.5*S, 1.5*S, 1.5*S, C.comb);   // der
+    box( 0,    combBase + 0.1*S, 1.5*S,  5.0*S, 0.7*S, 1.5*S, C.comb);   // base cresta
+
+    // == BARBILLA ==
+    box( 0.6*S, beakY - 1.5*S, beakZ - 0.3*S, 1.5*S, 2.0*S, 1.5*S, C.wattle);
+    box(-0.6*S, beakY - 2.5*S, beakZ - 0.5*S, 1.2*S, 1.2*S, 1.2*S, C.wattle);
+
+    // == PLUMAS EXTRA CUERPO ==
+    box(0, bodyY - bodyH*0.1, bodyD/2 + 0.1, bodyW*0.7, bodyH*0.15, 0.4*S, C.body);
+    box(0, bodyY + bodyH*0.15, bodyD/2 + 0.1, bodyW*0.55, bodyH*0.12, 0.4*S, C.wingD);
+    box(0, bodyY + bodyH*0.5, -(bodyD/2 + 3.2*S), bodyW*0.2, bodyH*0.2, 1.0*S, C.body);
+    box(0, bodyY + bodyH*0.45, -0.5*S, bodyW*0.8, 0.6*S, bodyD*0.7, C.wingD);
+    box(-headSize/2 - 0.2, headY - 0.5*S, eyeZ - 0.5*S, 0.4*S, 2.0*S, 2.5*S, C.wing);
+    box( headSize/2 + 0.2, headY - 0.5*S, eyeZ - 0.5*S, 0.4*S, 2.0*S, 2.5*S, C.wing);
+    box(0, headY, 1.5*S - headSize/2 - 0.2, headSize*0.9, headSize*0.85, 0.4*S, C.wingD);
+    box(0, bodyY - bodyH*0.3, bodyD*0.3, bodyW*0.75, bodyH*0.4, bodyD*0.3, C.wing);
+
+    // == DETALLES ADICIONALES para superar 45 ==
+    box(-bodyW/2 - 0.3, bodyY + bodyH*0.1, 0.5*S, 0.5*S, bodyH*0.5, bodyD*0.6, C.wingD);
+    box( bodyW/2 + 0.3, bodyY + bodyH*0.1, 0.5*S, 0.5*S, bodyH*0.5, bodyD*0.6, C.wingD);
+    box(-(bodyW/2 + wingW/2), bodyY + wingH*0.3, -0.2*S, wingW*0.9, 1.0*S, wingD*0.8, C.wingD);
+    box( (bodyW/2 + wingW/2), bodyY + wingH*0.3, -0.2*S, wingW*0.9, 1.0*S, wingD*0.8, C.wingD);
+    box( 1.2*S, bodyY + bodyH*0.55, -(bodyD/2 + 1.8*S), 1.0*S, bodyH*0.25, 1.5*S, C.body);
+    box(-1.2*S, bodyY + bodyH*0.55, -(bodyD/2 + 1.8*S), 1.0*S, bodyH*0.25, 1.5*S, C.body);
+
+    // ── AJUSTE DE POSICIÓN (Subir el pollo) ──────────────────────────────────────
+    // Las patas terminaban en Y = -1.8 * S (-0.72 unidades).
+    // Subiendo el grupo por esa misma distancia, el plano inferior de las patas
+    // queda perfectamente alineado a Y = 0.
+    const verticalShift = 1.8 * S;
+    chickenGroup.position.y = verticalShift;
+
+    // ── CONTROLES CÁMARA ────────────────────────────────────────────────────────
+    let isDragging = false, prevX = 0, prevY = 0;
+    let rotX = -0.1, rotY = 0.3;
+    let camRadius = 16;
+
+    renderer.domElement.addEventListener('mousedown', e => { isDragging = true; prevX = e.clientX; prevY = e.clientY; });
+    renderer.domElement.addEventListener('mouseup',   () => isDragging = false);
+    renderer.domElement.addEventListener('mouseleave',() => isDragging = false);
+    renderer.domElement.addEventListener('mousemove', e => {
+      if (!isDragging) return;
+      rotY += (e.clientX - prevX) * 0.005;
+      rotX += (e.clientY - prevY) * 0.005;
+      rotX = Math.max(-1.1, Math.min(1.1, rotX));
+      prevX = e.clientX; prevY = e.clientY;
+    });
+    renderer.domElement.addEventListener('wheel', e => {
+      e.preventDefault();
+      camRadius *= 1 + e.deltaY * 0.001;
+      camRadius = Math.max(5, Math.min(45, camRadius));
+    }, { passive: false });
+
+    let lastTouch = null;
+    renderer.domElement.addEventListener('touchstart', e => { lastTouch = e.touches[0]; });
+    renderer.domElement.addEventListener('touchmove',  e => {
+      if (!lastTouch) return;
+      const t = e.touches[0];
+      rotY += (t.clientX - lastTouch.clientX) * 0.005;
+      rotX += (t.clientY - lastTouch.clientY) * 0.005;
+      rotX = Math.max(-1.1, Math.min(1.1, rotX));
+      lastTouch = t;
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = innerWidth / innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(innerWidth, innerHeight);
+    });
+
+    // ── LOOP (sin animación del pollo — estático) ────────────────────────────────
+    // Elevamos ligeramente el punto de enfoque de la cámara para compensar la subida del pollo
+    const lookTarget = new THREE.Vector3(0, 3.5 + verticalShift, 0);
+    
+    function animate() {
+      requestAnimationFrame(animate);
+      camera.position.x = camRadius * Math.sin(rotY) * Math.cos(rotX);
+      camera.position.y = camRadius * Math.sin(rotX) + (3.5 + verticalShift);
+      camera.position.z = camRadius * Math.cos(rotY) * Math.cos(rotX);
+      camera.lookAt(lookTarget);
+      renderer.render(scene, camera);
+    }
+    animate();
+  </script>
+</body>
+</html>
