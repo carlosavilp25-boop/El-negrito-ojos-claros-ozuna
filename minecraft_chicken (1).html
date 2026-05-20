@@ -13,6 +13,7 @@
       border-radius: 6px; font: 13px 'Courier New', monospace;
       pointer-events: none; border: 1px solid rgba(255,255,255,0.15);
       white-space: nowrap;
+    
     }
     #block-count {
       position: fixed; bottom: 16px; right: 16px; color: #fff;
@@ -30,8 +31,33 @@
   <script>
     // ── ESCENA ──────────────────────────────────────────────────────────────────
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x6ab0e0);
+    //scene.background = new THREE.Color(0x6ab0e0);
     scene.fog = new THREE.Fog(0x6ab0e0, 40, 90);
+
+
+
+const foco = new THREE.SpotLight(0xFF0000, 4);
+foco.position.set(35, 20, 25);
+foco.angle = Math.PI / 6;
+foco.size = 3;
+scene.add(foco);
+
+const ambientLight = new THREE.AmbientLight(0x232333, 3);
+scene.add(ambientLight);
+
+const pointLight = new THREE.PointLight(0x232666, 8);
+pointLight.position.set(1,-2, 1);
+scene.add(pointLight);
+
+let pointLightAngle = 0;
+const pointLightRadius = 8;
+const pointLightHeight = 5;
+
+const lightHelper = new THREE.SpotLightHelper(foco);
+scene.add(lightHelper);
+
+const pointLightHelper = new THREE.PointLightHelper(pointLight);
+scene.add(pointLightHelper);
 
     const camera = new THREE.PerspectiveCamera(40, innerWidth / innerHeight, 0.1, 200);
     camera.position.set(0, 5, 16);
@@ -44,21 +70,11 @@
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     document.body.appendChild(renderer.domElement);
 
-    // Luces
-    scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-    const sun = new THREE.DirectionalLight(0xfffbe8, 1.1);
-    sun.position.set(8, 16, 8);
-    sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
-    scene.add(sun);
-    // Luz de relleno suave desde abajo-frente
-    const fill = new THREE.DirectionalLight(0xc8e0ff, 0.3);
-    fill.position.set(0, -4, 8);
-    scene.add(fill);
+    
 
     // Suelo tipo hierba Minecraft (cuadriculado)
     const groundGeo = new THREE.PlaneGeometry(40, 40, 20, 20);
-    const groundMat = new THREE.MeshLambertMaterial({ color: 0x4e9a2a, wireframe: false });
+    const groundMat = new THREE.MeshLambertMaterial({ color: 0x4e9a2a });
     const ground = new THREE.Mesh(groundGeo, groundMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
@@ -67,7 +83,7 @@
     // Líneas de cuadrícula estilo Minecraft
     const grid = new THREE.GridHelper(40, 40, 0x3a7a1a, 0x3a7a1a);
     grid.position.y = 0.01;
-    scene.add(grid);
+   
 
     // ── GRUPO PARA EL POLLO ──────────────────────────────────────────────────────
     // Usamos un grupo para poder desplazar todo el pollo hacia arriba de forma limpia
@@ -251,6 +267,13 @@
     
     function animate() {
       requestAnimationFrame(animate);
+
+      pointLightAngle += 0.01;
+      pointLight.position.x = Math.cos(pointLightAngle) * pointLightRadius;
+      pointLight.position.y = pointLightHeight;
+      pointLight.position.z = Math.sin(pointLightAngle) * pointLightRadius;
+      pointLightHelper.update();
+
       camera.position.x = camRadius * Math.sin(rotY) * Math.cos(rotX);
       camera.position.y = camRadius * Math.sin(rotX) + (3.5 + verticalShift);
       camera.position.z = camRadius * Math.cos(rotY) * Math.cos(rotX);
